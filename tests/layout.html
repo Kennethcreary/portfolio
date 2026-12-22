@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Portfolio layout tests</title>
+<style>body{margin:0;font:16px/1.5 system-ui;background:#ddd} iframe{border:none;display:block;background:white;flex:none}#views{display:flex;gap:12px;flex-wrap:wrap} #cases{display:flex;gap:16px;flex-wrap:wrap}body>div{margin:16px}button{padding:8px}pre{white-space:pre-wrap}</style>
+<div id="cases"></div><div id="report">Measuring layouts…</div><div id="views"></div>
+<script>
+const widths=[320,375,390,430,768,1024,1440],pages=['/','/projects/schedule/','/projects/fulfillment/','/projects/nonprofit/','/projects/market/','/projects/store/','/projects/events/','/scheduling/']
+const view=document.querySelector('#views'),report=document.querySelector('#report');
+const oneFrame=async (url,w)=>{
+ let f=document.createElement('iframe');f.title=url+' '+w;f.width=w;f.height=850;
+ let ready=new Promise(r=>f.onload=r);f.src=url;view.append(f);await ready;
+ const d=f.contentDocument;
+ await d.fonts.ready;
+ return f;
+};
+
+async function run(){
+ let errors=[],count=0;
+ for(let url of pages){
+  let f=await oneFrame(url,1440);let d=f.contentDocument;
+  for(let w of widths){
+   f.width=w;void f.offsetWidth;void d.body.offsetWidth;
+   const ww=d.documentElement.clientWidth;
+   if(d.documentElement.scrollWidth>ww||d.querySelectorAll('h1').length!==1)
+    errors.push([url,w,ww,d.documentElement.scrollWidth,'overflow / headings']);
+   const short=[...d.querySelectorAll('main p')].filter(p=>p.getBoundingClientRect().height&&parseFloat(f.contentWindow.getComputedStyle(p).fontSize)<16&&!p.classList.contains('illustration-note'));
+   if(short.length)errors.push([url,w,'body <16',short.map(x=>x.innerText.slice(0,22))]);
+   const clipped=[...d.querySelectorAll('button, h1, h2, h3, .panel, .btn, .menu, .stat,.eyebrow, .kpis>div, nav, .view')].filter(x=>x.clientWidth&&x.scrollWidth>x.clientWidth+1);
+   if(clipped.length)errors.push([url,w,'clipping',clipped.map(x=>x.innerText.slice(0,24))]);
+   if(url==='/'&&d.querySelector('h1').clientHeight/parseFloat(f.contentWindow.getComputedStyle(d.querySelector('h1')).lineHeight)>3.1)errors.push([url,w,'hero wraps']);
+   count++;
+  }
+  f.remove();
+ }
+ report.innerHTML='<strong>Completed '+count+' layout checks</strong><pre>'+JSON.stringify(errors)+'</pre>';
+}
+for(const url of pages){
+ const b=document.createElement('button');b.textContent=url;b.onclick=()=>{view.replaceChildren();for(let w of [320,375,430,768,1024,1440])oneFrame(url,w)};document.querySelector('#cases').append(b)
+}
+run();
+</script></html>
